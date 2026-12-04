@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AVENOR..</title>
+  <meta name="description" content="AVENOR STUDIO is a personal portfolio and real-time rendering logbook: particles, fluids, custom commercial websites, and C++ game engineering." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sansation:wght@300;400;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET
+       ========================================================================== */
+    :root {
+      --accent: #aa88ff;
+      --text:   #dddddd;
+      --muted:  #8a8a8a;
+      --chip:   #1c1c1c;
+      --line:   #2a2a2a;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      background: #000000;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      width: 100%;
+      overflow-x: hidden;
+      background: #000000;
+      margin: 0;
+      padding: 0;
+      font-family: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+      text-transform: uppercase;
+      font-size: 13px;
+      line-height: 1.35;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ==========================================================================
+       WEBGL BACKGROUND LAYER
+       ========================================================================== */
+    canvas#bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+    }
+
+    /* ==========================================================================
+       UI OVERLAY LAYER & SCROLLABLE PAGE FLOW
+       ========================================================================== */
+    .ui {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .page-flow {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .hero-stage {
+      position: relative;
+      height: 100vh;
+      width: 100%;
+    }
+
+    /* Center-Void Sculpted Display Title ("AVENOR" inside the ring opening) */
+    .hero-name-anchor {
+      position: absolute;
+      top: 39%;
+      left: 48.5%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(0.12em, 0.4vw, 0.28em);
+      font-family: "Sansation", sans-serif;
+      font-weight: 400;
+      font-size: clamp(28px, 4.4vw, 68px);
+      line-height: 1;
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+      color: #ffffff;
+      mix-blend-mode: plus-lighter;
+      user-select: none;
+      pointer-events: none;
+      white-space: nowrap;
+      text-shadow: 0 0 28px rgba(170, 136, 255, 0.28);
+    }
+
+    .hero-name-anchor span {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(22px) scale(0.84);
+      filter: blur(8px);
+      animation: avenorLetterPop 1000ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .hero-name-anchor span:nth-child(1) { animation-delay: 1450ms; }
+    .hero-name-anchor span:nth-child(2) { animation-delay: 1530ms; }
+    .hero-name-anchor span:nth-child(3) { animation-delay: 1610ms; }
+    .hero-name-anchor span:nth-child(4) { animation-delay: 1690ms; }
+    .hero-name-anchor span:nth-child(5) { animation-delay: 1770ms; }
+    .hero-name-anchor span:nth-child(6) { animation-delay: 1850ms; }
+
+    @keyframes avenorLetterPop {
+      0% {
+        opacity: 0;
+        transform: translateY(22px) scale(0.84);
+        filter: blur(8px);
+      }
+      65% {
+        opacity: 1;
+        transform: translateY(-2px) scale(1.02);
+        filter: blur(0px);
+      }
+      100% {
+        opacity: 0.94;
+        transform: translateY(0) scale(1);
+        filter: blur(0px);
+      }
+    }
+
+    .content-stage {
+      min-height: 75vh;
+      width: 100%;
+      padding: 80px 24px 96px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Contact Section (Centered Bottom Middle, Larger & Scroll-Animated) */
+    .contact-section {
+      width: min(640px, 100%);
+      pointer-events: auto;
+      mix-blend-mode: plus-lighter;
+      border-top: 1px solid var(--line);
+      padding-top: 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      opacity: 0;
+      transform: translateY(36px) scale(0.96);
+      filter: blur(6px);
+      transition:
+        opacity 950ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 950ms cubic-bezier(0.16, 1, 0.3, 1),
+        filter 950ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .contact-section.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0px);
+    }
+
+    .contact-title {
+      font-family: "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
+      font-size: 14px;
+      line-height: 1.35;
+      letter-spacing: 0.16em;
+      font-weight: 400;
+      color: var(--accent);
+      margin: 0 0 24px 0;
+    }
+
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .contact-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: #ffffff;
+      text-decoration: none;
+      font-family: "Sansation", sans-serif;
+      font-weight: 400;
+      font-size: clamp(18px, 2.2vw, 26px);
+      line-height: 1.3;
+      letter-spacing: 0.08em;
+      padding: 6px 12px;
+      opacity: 0;
+      transform: translateY(18px);
+      transition:
+        opacity 850ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 850ms cubic-bezier(0.16, 1, 0.3, 1),
+        color 300ms ease,
+        text-shadow 300ms ease;
+    }
+
+    .contact-section.is-visible .contact-link {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .contact-section.is-visible .contact-link:nth-child(1) {
+      transition-delay: 140ms;
+    }
+
+    .contact-section.is-visible .contact-link:nth-child(2) {
+      transition-delay: 280ms;
+    }
+
+    .contact-link:hover {
+      opacity: 0.78;
+      color: var(--accent);
+      text-shadow: 0 0 22px rgba(170, 136, 255, 0.35);
+    }
+
+    .contact-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      color: var(--accent);
+      display: block;
+      transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .contact-link:hover .contact-icon {
+      transform: scale(1.12);
+    }
+
+    .contact-label {
+      text-decoration: underline;
+      text-underline-offset: 5px;
+      text-decoration-thickness: 1px;
+    }
+
+    /* Contact Section */
+    .contact-section {
+      width: 380px;
+      max-width: 100%;
+      pointer-events: auto;
+      mix-blend-mode: plus-lighter;
+      border-top: 1px solid var(--line);
+      padding-top: 24px;
+    }
+
+    .contact-title {
+      font-size: 13px;
+      line-height: 1.35;
+      font-weight: 400;
+      color: var(--accent);
+      margin: 0 0 1em 0;
+    }
+
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .contact-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      line-height: 1.35;
+      letter-spacing: 0.02em;
+      transition: opacity 300ms ease, color 300ms ease;
+    }
+
+    .contact-link:hover {
+      opacity: 0.7;
+      color: #ffffff;
+    }
+
+    .contact-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      color: var(--accent);
+      display: block;
+    }
+
+    .contact-label {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Brand Header */
+    .brand {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      display: flex;
+      flex-direction: row;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .brand svg {
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .brand-text {
+      mix-blend-mode: plus-lighter;
+    }
+
+    .brand-name {
+      font-size: 20px;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+
+    /* Top-Right Round Counter */
+    .counter {
+      position: absolute;
+      top: 24px;
+      right: 24px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: #0a0a0a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    /* Tag Filter Chips */
+    .tags {
+      position: absolute;
+      top: 120px;
+      left: 24px;
+      width: 320px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .chip {
+      background: var(--chip);
+      padding: 5px 9px;
+      font-size: 11px;
+      line-height: 1.35;
+      letter-spacing: 0.02em;
+      font-family: inherit;
+      text-transform: uppercase;
+      color: #cfcfcf;
+      cursor: pointer;
+      border: none;
+      outline: none;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .chip:hover {
+      background: #282828;
+      color: #ffffff;
+    }
+
+    .chip.active {
+      background: #e6e6e6;
+      color: #000000;
+    }
+
+    /* ==========================================================================
+       PAGE-OPEN ENTRANCE ANIMATION
+       ========================================================================== */
+    .intro-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: #000000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      pointer-events: none;
+      animation: introVeilFade 950ms cubic-bezier(0.22, 1, 0.36, 1) 1050ms forwards;
+    }
+
+    .intro-mark {
+      animation: introMarkSpin 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .intro-label {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      opacity: 0;
+      animation: introTextPulse 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+    }
+
+    .intro-bar {
+      width: 120px;
+      height: 1px;
+      background: var(--line);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .intro-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+      animation: introBarFill 950ms cubic-bezier(0.22, 1, 0.36, 1) 100ms forwards;
+    }
+
+    canvas#bg {
+      opacity: 0;
+      animation: canvasFadeIn 1400ms cubic-bezier(0.22, 1, 0.36, 1) 800ms forwards;
+    }
+
+    .brand {
+      opacity: 0;
+      transform: translateY(-10px);
+      animation: uiRevealDown 850ms cubic-bezier(0.22, 1, 0.36, 1) 1150ms forwards;
+    }
+
+    .counter {
+      opacity: 0;
+      transform: scale(0.85);
+      animation: uiRevealScale 850ms cubic-bezier(0.22, 1, 0.36, 1) 1250ms forwards;
+    }
+
+    @keyframes introVeilFade {
+      0% { opacity: 1; visibility: visible; }
+      100% { opacity: 0; visibility: hidden; }
+    }
+
+    @keyframes introMarkSpin {
+      0% { opacity: 0; transform: scale(0.75) rotate(-45deg); }
+      40% { opacity: 1; }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes introTextPulse {
+      0% { opacity: 0; transform: translateY(4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes introBarFill {
+      0% { transform: scaleX(0); }
+      100% { transform: scaleX(1); }
+    }
+
+    @keyframes canvasFadeIn {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    @keyframes uiRevealDown {
+      0% { opacity: 0; transform: translateY(-10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes uiRevealScale {
+      0% { opacity: 0; transform: scale(0.85); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes uiRevealUp {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================== */
+    @media (max-width: 760px) {
+      .list,
+      .tags {
+        display: none;
+      }
+
+      .content-stage {
+        align-items: center;
+        padding: 64px 20px 72px;
+      }
+
+      .contact-section {
+        width: 100%;
+      }
+
+      .contact-link {
+        font-size: clamp(16px, 4.6vw, 22px);
+        gap: 10px;
+      }
+
+      .contact-icon {
+        width: 20px;
+        height: 20px;
+      }
+
+      .hero-name-anchor {
+        top: 43%;
+        left: 50%;
+        font-size: clamp(22px, 7.5vw, 38px);
+        letter-spacing: 0.18em;
+        padding-left: 0.18em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Page-Open Entrance Veil -->
+  <div class="intro-veil" id="introVeil" aria-hidden="true">
+    <svg class="intro-mark" width="44" height="44" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="18.5" stroke="#ffffff" stroke-width="1.6" fill="none" />
+      <polygon
+        fill="#ffffff"
+        points="20,7.5 22.1,15.0 28.8,11.2 25.0,17.9 32.5,20 25.0,22.1 28.8,28.8 22.1,25.0 20,32.5 17.9,25.0 11.2,28.8 15.0,22.1 7.5,20 15.0,17.9 11.2,11.2 17.9,15.0"
+      />
+    </svg>
+    <div class="intro-bar"></div>
+    <div class="intro-label">AVENOR STUDIO // INIT</div>
+  </div>
+
+  <!-- Full-viewport GPU Particle & Fluid Canvas -->
+  <canvas id="bg"></canvas>
+
+  <!-- Monospace UI Layer -->
+  <div class="ui">
+    <!-- Brand Mark & Title -->
+    <header class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="18.5" stroke="#ffffff" stroke-width="1.6" fill="none" />
+        <!-- Crisp white 8-point star polygon centered at (20,20) -->
+        <polygon
+          fill="#ffffff"
+          points="20,7.5 22.1,15.0 28.8,11.2 25.0,17.9 32.5,20 25.0,22.1 28.8,28.8 22.1,25.0 20,32.5 17.9,25.0 11.2,28.8 15.0,22.1 7.5,20 15.0,17.9 11.2,11.2 17.9,15.0"
+        />
+      </svg>
+      <div class="brand-text">
+        <div class="brand-name">AVENOR</div>
+        <div class="brand-sub">STUDIO</div>
+      </div>
+    </header>
+
+    <!-- Round Counter -->
+    <div class="counter" id="counter" aria-label="Study count">07</div>
+  </div>
+
+  <!-- Scrollable Page Container (Ready for future sections) -->
+  <main class="page-flow">
+    <section class="hero-stage" aria-label="Hero particle canvas">
+      <h1 class="hero-name-anchor" aria-label="AVENOR">
+        <span>A</span><span>V</span><span>E</span><span>N</span><span>O</span><span>R</span>
+      </h1>
+    </section>
+    <section class="content-stage" id="infoSlot" aria-label="Contact section">
+      <div class="contact-section">
+        <h2 class="contact-title">[contact]</h2>
+        <div class="contact-list">
+          <a class="contact-link" href="mailto:avenorstudio11@gmail.com">
+            <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="4.5" width="19" height="15" rx="2" />
+              <path d="M3 6.5l9 6.5 9-6.5" />
+            </svg>
+            <span class="contact-label">avenorstudio11@gmail.com</span>
+          </a>
+          <a class="contact-link" href="https://instagram.com/avenor.ui" target="_blank" rel="noopener noreferrer">
+            <svg class="contact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.75" y="2.75" width="18.5" height="18.5" rx="5" />
+              <circle cx="12" cy="12" r="4.1" />
+              <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+            <span class="contact-label">avenor.ui</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Three.js r150.1 UMD -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         1. PROCEDURAL 64x64 SPHERICAL GREY MATCAP PNG DATA URI
+         ======================================================================== */
+      function createMatcapDataURI() {
+        const size = 64;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = 'rgb(28, 28, 28)';
+        ctx.fillRect(0, 0, size, size);
+
+        // Soft radial highlight centered at (24, 20) tapering to dark rim (28, 28, 28)
+        const grad = ctx.createRadialGradient(24, 20, 2, 32, 32, 31);
+        grad.addColorStop(0.0, 'rgb(235, 235, 235)');
+        grad.addColorStop(0.45, 'rgb(135, 135, 135)');
+        grad.addColorStop(0.85, 'rgb(52, 52, 52)');
+        grad.addColorStop(1.0, 'rgb(28, 28, 28)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(32, 32, 31, 0, Math.PI * 2);
+        ctx.fill();
+
+        return c.toDataURL('image/png');
+      }
+
+      /* ========================================================================
+         3. WEBGL INITIALIZATION & CAPABILITY CHECKS
+         ======================================================================== */
+      if (typeof THREE === 'undefined') {
+        console.error('Three.js failed to load.');
+        return;
+      }
+
+      const canvas = document.getElementById('bg');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: false,
+          alpha: false,
+          powerPreference: 'high-performance',
+          stencil: false,
+          depth: true
+        });
+      } catch (err) {
+        console.error('WebGL initialization failed:', err);
+        return;
+      }
+
+      const isMobile =
+        window.innerWidth <= 760 ||
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0x000000, 1);
+      renderer.autoClear = false;
+
+      const gl = renderer.getContext();
+      const isWebGL2 = renderer.capabilities.isWebGL2;
+
+      // Ensure float/half-float render target support with fallback
+      const hasFloatRT =
+        isWebGL2
+          ? !!gl.getExtension('EXT_color_buffer_float')
+          : !!(gl.getExtension('OES_texture_float') && gl.getExtension('WEBGL_color_buffer_float'));
+
+      const hasHalfFloatRT =
+        isWebGL2
+          ? !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float'))
+          : !!(gl.getExtension('OES_texture_half_float') && gl.getExtension('EXT_color_buffer_half_float'));
+
+      const simDataType = hasFloatRT
+        ? THREE.FloatType
+        : hasHalfFloatRT
+        ? THREE.HalfFloatType
+        : THREE.UnsignedByteType;
+
+      const fluidDataType = hasHalfFloatRT
+        ? THREE.HalfFloatType
+        : hasFloatRT
+        ? THREE.FloatType
+        : THREE.UnsignedByteType;
+
+      const floatLinearFilter =
+        (simDataType === THREE.FloatType && renderer.extensions.has('OES_texture_float_linear')) ||
+        (simDataType === THREE.HalfFloatType && renderer.extensions.has('OES_texture_half_float_linear'))
+          ? THREE.LinearFilter
+          : THREE.NearestFilter;
+
+      const fluidLinearFilter =
+        (fluidDataType === THREE.HalfFloatType && renderer.extensions.has('OES_texture_half_float_linear')) ||
+        (fluidDataType === THREE.FloatType && renderer.extensions.has('OES_texture_float_linear'))
+          ? THREE.LinearFilter
+          : THREE.NearestFilter;
+
+      function createPingPong(width, height, type, filter) {
+        const opts = {
+          type,
+          format: THREE.RGBAFormat,
+          minFilter: filter,
+          magFilter: filter,
+          wrapS: THREE.ClampToEdgeWrapping,
+          wrapT: THREE.ClampToEdgeWrapping,
+          depthBuffer: false,
+          stencilBuffer: false
+        };
+        const rtA = new THREE.WebGLRenderTarget(width, height, opts);
+        const rtB = new THREE.WebGLRenderTarget(width, height, opts);
+        return {
+          read: rtA,
+          write: rtB,
+          swap() {
+            const tmp = this.read;
+            this.read = this.write;
+            this.write = tmp;
+          }
+        };
+      }
+
+      /* ========================================================================
+         4. FULLSCREEN PASS HELPER
+         ======================================================================== */
+      const quadScene = new THREE.Scene();
+      const quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const quadGeo = new THREE.PlaneGeometry(2, 2);
+      const quadMesh = new THREE.Mesh(quadGeo, new THREE.MeshBasicMaterial());
+      quadMesh.frustumCulled = false;
+      quadScene.add(quadMesh);
+
+      function runPass(material, target) {
+        quadMesh.material = material;
+        renderer.setRenderTarget(target);
+        renderer.render(quadScene, quadCamera);
+      }
+
+      /* ========================================================================
+         5. GPU NAVIER-STOKES FLUID SIMULATION
+         ======================================================================== */
+      const SIM_RES = 256;
+      const DYE_RES = 512;
+
+      const velocityPP = createPingPong(SIM_RES, SIM_RES, fluidDataType, fluidLinearFilter);
+      const densityPP = createPingPong(DYE_RES, DYE_RES, fluidDataType, fluidLinearFilter);
+      const pressurePP = createPingPong(SIM_RES, SIM_RES, fluidDataType, THREE.NearestFilter);
+
+      const divergenceRT = new THREE.WebGLRenderTarget(SIM_RES, SIM_RES, {
+        type: fluidDataType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: false,
+        stencilBuffer: false
+      });
+
+      const curlRT = new THREE.WebGLRenderTarget(SIM_RES, SIM_RES, {
+        type: fluidDataType,
+        format: THREE.RGBAFormat,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        wrapS: THREE.ClampToEdgeWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        depthBuffer: false,
+        stencilBuffer: false
+      });
+
+      let maskRT = new THREE.WebGLRenderTarget(
+        Math.max(1, window.innerWidth),
+        Math.max(1, window.innerHeight),
+        {
+          type: THREE.UnsignedByteType,
+          format: THREE.RGBAFormat,
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          wrapS: THREE.ClampToEdgeWrapping,
+          wrapT: THREE.ClampToEdgeWrapping,
+          depthBuffer: false,
+          stencilBuffer: false
+        }
+      );
+
+      const baseFluidVert = `
+        varying vec2 vUv;
+        varying vec2 vL;
+        varying vec2 vR;
+        varying vec2 vT;
+        varying vec2 vB;
+        uniform vec2 texelSize;
+        void main() {
+          vUv = uv;
+          vL = vUv - vec2(texelSize.x, 0.0);
+          vR = vUv + vec2(texelSize.x, 0.0);
+          vT = vUv + vec2(0.0, texelSize.y);
+          vB = vUv - vec2(0.0, texelSize.y);
+          gl_Position = vec4(position, 1.0);
+        }
+      `;
+
+      // Splat Shader (line segment distance in aspect-corrected UV space)
+      const splatMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTarget: { value: null },
+          aspectRatio: { value: window.innerWidth / Math.max(1, window.innerHeight) },
+          pointA: { value: new THREE.Vector2() },
+          pointB: { value: new THREE.Vector2() },
+          color: { value: new THREE.Vector3() },
+          radius: { value: 0.01 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          uniform sampler2D uTarget;
+          uniform float aspectRatio;
+          uniform vec2 pointA;
+          uniform vec2 pointB;
+          uniform vec3 color;
+          uniform float radius;
+
+          float distToSegment(vec2 p, vec2 a, vec2 b) {
+            vec2 pa = p - a;
+            vec2 ba = b - a;
+            float denom = dot(ba, ba);
+            float h = denom > 1e-8 ? clamp(dot(pa, ba) / denom, 0.0, 1.0) : 0.0;
+            return length(pa - ba * h);
+          }
+
+          void main() {
+            vec2 p = vUv;
+            vec2 a = pointA;
+            vec2 b = pointB;
+            p.x *= aspectRatio;
+            a.x *= aspectRatio;
+            b.x *= aspectRatio;
+
+            float d = distToSegment(p, a, b);
+            float splat = exp(-d * d / max(radius * radius, 1e-7));
+            vec3 base = texture2D(uTarget, vUv).xyz;
+            gl_FragColor = vec4(base + splat * color, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Curl Pass
+      const curlMat = new THREE.ShaderMaterial({
+        uniforms: {
+          texelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          uVelocity: { value: null }
+        },
+        vertexShader: baseFluidVert,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vL;
+          varying vec2 vR;
+          varying vec2 vT;
+          varying vec2 vB;
+          uniform sampler2D uVelocity;
+          void main() {
+            float L = texture2D(uVelocity, vL).y;
+            float R = texture2D(uVelocity, vR).y;
+            float T = texture2D(uVelocity, vT).x;
+            float B = texture2D(uVelocity, vB).x;
+            float vorticity = R - L - T + B;
+            gl_FragColor = vec4(0.5 * vorticity, 0.0, 0.0, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Vorticity Confinement Pass
+      const vorticityMat = new THREE.ShaderMaterial({
+        uniforms: {
+          texelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          uVelocity: { value: null },
+          uCurl: { value: null },
+          curl: { value: 30.0 },
+          dt: { value: 1 / 60 }
+        },
+        vertexShader: baseFluidVert,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          varying vec2 vL;
+          varying vec2 vR;
+          varying vec2 vT;
+          varying vec2 vB;
+          uniform sampler2D uVelocity;
+          uniform sampler2D uCurl;
+          uniform float curl;
+          uniform float dt;
+          void main() {
+            float L = texture2D(uCurl, vL).x;
+            float R = texture2D(uCurl, vR).x;
+            float T = texture2D(uCurl, vT).x;
+            float B = texture2D(uCurl, vB).x;
+            float C = texture2D(uCurl, vUv).x;
+
+            vec2 force = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
+            force /= length(force) + 0.0001;
+            force *= curl * C;
+            force.y *= -1.0;
+
+            vec2 vel = texture2D(uVelocity, vUv).xy;
+            vel += force * dt;
+            vel = clamp(vel, -1000.0, 1000.0);
+            gl_FragColor = vec4(vel, 0.0, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Divergence Pass
+      const divergenceMat = new THREE.ShaderMaterial({
+        uniforms: {
+          texelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          uVelocity: { value: null }
+        },
+        vertexShader: baseFluidVert,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          varying vec2 vL;
+          varying vec2 vR;
+          varying vec2 vT;
+          varying vec2 vB;
+          uniform sampler2D uVelocity;
+          void main() {
+            float L = texture2D(uVelocity, vL).x;
+            float R = texture2D(uVelocity, vR).x;
+            float T = texture2D(uVelocity, vT).y;
+            float B = texture2D(uVelocity, vB).y;
+            vec2 C = texture2D(uVelocity, vUv).xy;
+            if (vL.x < 0.0) L = -C.x;
+            if (vR.x > 1.0) R = -C.x;
+            if (vT.y > 1.0) T = -C.y;
+            if (vB.y < 0.0) B = -C.y;
+            float div = 0.5 * (R - L + T - B);
+            gl_FragColor = vec4(div, 0.0, 0.0, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Pressure Dissipation Pass
+      const clearMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTexture: { value: null },
+          value: { value: 0.95 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          uniform sampler2D uTexture;
+          uniform float value;
+          void main() {
+            gl_FragColor = value * texture2D(uTexture, vUv);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Pressure Jacobi Solver Pass
+      const pressureMat = new THREE.ShaderMaterial({
+        uniforms: {
+          texelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          uPressure: { value: null },
+          uDivergence: { value: null }
+        },
+        vertexShader: baseFluidVert,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          varying vec2 vL;
+          varying vec2 vR;
+          varying vec2 vT;
+          varying vec2 vB;
+          uniform sampler2D uPressure;
+          uniform sampler2D uDivergence;
+          void main() {
+            float L = texture2D(uPressure, vL).x;
+            float R = texture2D(uPressure, vR).x;
+            float T = texture2D(uPressure, vT).x;
+            float B = texture2D(uPressure, vB).x;
+            float divergence = texture2D(uDivergence, vUv).x;
+            float pressure = (L + R + B + T - divergence) * 0.25;
+            gl_FragColor = vec4(pressure, 0.0, 0.0, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Gradient Subtract Pass
+      const gradientSubtractMat = new THREE.ShaderMaterial({
+        uniforms: {
+          texelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          uPressure: { value: null },
+          uVelocity: { value: null }
+        },
+        vertexShader: baseFluidVert,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          varying vec2 vL;
+          varying vec2 vR;
+          varying vec2 vT;
+          varying vec2 vB;
+          uniform sampler2D uPressure;
+          uniform sampler2D uVelocity;
+          void main() {
+            float L = texture2D(uPressure, vL).x;
+            float R = texture2D(uPressure, vR).x;
+            float T = texture2D(uPressure, vT).x;
+            float B = texture2D(uPressure, vB).x;
+            vec2 velocity = texture2D(uVelocity, vUv).xy;
+            velocity.xy -= vec2(R - L, T - B);
+            gl_FragColor = vec4(velocity, 0.0, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Semi-Lagrangian Advection Pass
+      const advectionMat = new THREE.ShaderMaterial({
+        uniforms: {
+          texelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          dyeTexelSize: { value: new THREE.Vector2(1 / SIM_RES, 1 / SIM_RES) },
+          uVelocity: { value: null },
+          uSource: { value: null },
+          dt: { value: 1 / 60 },
+          dissipation: { value: 0.98 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          uniform sampler2D uVelocity;
+          uniform sampler2D uSource;
+          uniform vec2 texelSize;
+          uniform float dt;
+          uniform float dissipation;
+          void main() {
+            vec2 coord = vUv - dt * texture2D(uVelocity, vUv).xy * texelSize;
+            vec4 result = texture2D(uSource, coord);
+            gl_FragColor = result * dissipation;
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      // Viewport Density Mask Pass (alpha = max(r, max(g, b)))
+      const displayMaskMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uDensity: { value: null }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          uniform sampler2D uDensity;
+          void main() {
+            vec3 c = texture2D(uDensity, vUv).rgb;
+            float a = max(c.r, max(c.g, c.b));
+            gl_FragColor = vec4(c, a);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      function splatFluid(ax, ay, bx, by, dx, dy, radiusUV) {
+        const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        splatMat.uniforms.aspectRatio.value = aspect;
+        splatMat.uniforms.pointA.value.set(ax, ay);
+        splatMat.uniforms.pointB.value.set(bx, by);
+        splatMat.uniforms.radius.value = radiusUV;
+
+        // Splat velocity
+        splatMat.uniforms.uTarget.value = velocityPP.read.texture;
+        splatMat.uniforms.color.value.set(dx, dy, 1.0);
+        runPass(splatMat, velocityPP.write);
+        velocityPP.swap();
+
+        // Splat white density
+        splatMat.uniforms.uTarget.value = densityPP.read.texture;
+        splatMat.uniforms.color.value.set(1.0, 1.0, 1.0);
+        runPass(splatMat, densityPP.write);
+        densityPP.swap();
+      }
+
+      function stepFluid() {
+        const dt = 1 / 60;
+
+        // 1. Curl
+        curlMat.uniforms.uVelocity.value = velocityPP.read.texture;
+        runPass(curlMat, curlRT);
+
+        // 2. Vorticity confinement
+        vorticityMat.uniforms.uVelocity.value = velocityPP.read.texture;
+        vorticityMat.uniforms.uCurl.value = curlRT.texture;
+        vorticityMat.uniforms.curl.value = 30.0;
+        vorticityMat.uniforms.dt.value = dt;
+        runPass(vorticityMat, velocityPP.write);
+        velocityPP.swap();
+
+        // 3. Divergence
+        divergenceMat.uniforms.uVelocity.value = velocityPP.read.texture;
+        runPass(divergenceMat, divergenceRT);
+
+        // 4. Pressure dissipation
+        clearMat.uniforms.uTexture.value = pressurePP.read.texture;
+        clearMat.uniforms.value.value = 0.95;
+        runPass(clearMat, pressurePP.write);
+        pressurePP.swap();
+
+        // 5. Pressure Jacobi solver (5 iterations)
+        pressureMat.uniforms.uDivergence.value = divergenceRT.texture;
+        for (let i = 0; i < 5; i++) {
+          pressureMat.uniforms.uPressure.value = pressurePP.read.texture;
+          runPass(pressureMat, pressurePP.write);
+          pressurePP.swap();
+        }
+
+        // 6. Gradient subtract
+        gradientSubtractMat.uniforms.uPressure.value = pressurePP.read.texture;
+        gradientSubtractMat.uniforms.uVelocity.value = velocityPP.read.texture;
+        runPass(gradientSubtractMat, velocityPP.write);
+        velocityPP.swap();
+
+        // 7. Advect velocity
+        advectionMat.uniforms.texelSize.value.set(1 / SIM_RES, 1 / SIM_RES);
+        advectionMat.uniforms.uVelocity.value = velocityPP.read.texture;
+        advectionMat.uniforms.uSource.value = velocityPP.read.texture;
+        advectionMat.uniforms.dt.value = dt;
+        advectionMat.uniforms.dissipation.value = 0.98;
+        runPass(advectionMat, velocityPP.write);
+        velocityPP.swap();
+
+        // 8. Advect density
+        advectionMat.uniforms.texelSize.value.set(1 / SIM_RES, 1 / SIM_RES);
+        advectionMat.uniforms.uVelocity.value = velocityPP.read.texture;
+        advectionMat.uniforms.uSource.value = densityPP.read.texture;
+        advectionMat.uniforms.dt.value = dt;
+        advectionMat.uniforms.dissipation.value = 0.97;
+        runPass(advectionMat, densityPP.write);
+        densityPP.swap();
+
+        // 9. Render viewport-sized density mask
+        displayMaskMat.uniforms.uDensity.value = densityPP.read.texture;
+        runPass(displayMaskMat, maskRT);
+      }
+
+      /* ========================================================================
+         6. GPU PARTICLE SIMULATION (262,144 DESKTOP / 16,384 MOBILE)
+         ======================================================================== */
+      const TEX_SIZE = isMobile ? 128 : 512;
+      const PARTICLE_COUNT = TEX_SIZE * TEX_SIZE;
+
+      // Generate initial uniform random positions in [-1, 1]^3
+      const initData = new Float32Array(PARTICLE_COUNT * 4);
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const idx = i * 4;
+        initData[idx + 0] = Math.random() * 2.0 - 1.0;
+        initData[idx + 1] = Math.random() * 2.0 - 1.0;
+        initData[idx + 2] = Math.random() * 2.0 - 1.0;
+        initData[idx + 3] = 1.0;
+      }
+
+      const originTexture = new THREE.DataTexture(
+        initData,
+        TEX_SIZE,
+        TEX_SIZE,
+        THREE.RGBAFormat,
+        THREE.FloatType
+      );
+      originTexture.minFilter = THREE.NearestFilter;
+      originTexture.magFilter = THREE.NearestFilter;
+      originTexture.needsUpdate = true;
+
+      const posPP = createPingPong(TEX_SIZE, TEX_SIZE, simDataType, THREE.NearestFilter);
+
+      // Copy initial positions into both ping-pong targets
+      const copyMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTex: { value: originTexture }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+          uniform sampler2D uTex;
+          void main() {
+            gl_FragColor = texture2D(uTex, vUv);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      runPass(copyMat, posPP.read);
+      runPass(copyMat, posPP.write);
+
+      // Particle Physics & Sculpted Ring SDF Simulation Shader
+      const particleSimMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uPosition: { value: null },
+          uOrigin: { value: originTexture },
+          uTime: { value: 0 },
+          uHZ: { value: 1 },
+          uFluidVelocity: { value: null },
+          uFluidDensity: { value: null },
+          uProjMatrix: { value: new THREE.Matrix4() },
+          uModelMatrix: { value: new THREE.Matrix4() },
+          uNormalMatrix: { value: new THREE.Matrix4() }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec2 vUv;
+
+          uniform sampler2D uPosition;
+          uniform sampler2D uOrigin;
+          uniform float uTime;
+          uniform float uHZ;
+          uniform sampler2D uFluidVelocity;
+          uniform sampler2D uFluidDensity;
+          uniform mat4 uProjMatrix;
+          uniform mat4 uModelMatrix;
+          uniform mat4 uNormalMatrix;
+
+          // Rotate vector by unit quaternion q = (x, y, z, w)
+          vec3 rotateQuat(vec3 v, vec4 q) {
+            return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+          }
+
+          // Analytic curl of three sine-sum potentials (Bridson-style)
+          vec3 curlNoise(vec3 p) {
+            vec3 p1 = p * 3.1 + vec3(0.0, 1.7, 2.3);
+            vec3 p2 = p * 5.3 + vec3(2.9, 0.4, 1.1);
+            vec3 p3 = p * 7.9 + vec3(1.3, 2.6, 0.8);
+
+            // Potential 1: psi_x
+            float dPsiX_dy = 3.1 * cos(p1.y + sin(p1.z)) + 5.3 * cos(p2.y + sin(p2.x)) * 0.5;
+            float dPsiX_dz = 3.1 * cos(p1.y + sin(p1.z)) * cos(p1.z) + 7.9 * cos(p3.z + sin(p3.x)) * 0.35;
+
+            // Potential 2: psi_y
+            float dPsiY_dx = 3.1 * cos(p1.x + sin(p1.y)) + 5.3 * cos(p2.x + sin(p2.z)) * 0.5;
+            float dPsiY_dz = 5.3 * cos(p2.x + sin(p2.z)) * cos(p2.z) + 7.9 * cos(p3.z + sin(p3.y)) * 0.35;
+
+            // Potential 3: psi_z
+            float dPsiZ_dx = 3.1 * cos(p1.x + sin(p1.y)) * cos(p1.y) + 7.9 * cos(p3.x + sin(p3.y)) * 0.35;
+            float dPsiZ_dy = 5.3 * cos(p2.y + sin(p2.x)) * cos(p2.x) + 7.9 * cos(p3.x + sin(p3.y)) * cos(p3.y) * 0.35;
+
+            vec3 curl = vec3(
+              dPsiZ_dy - dPsiY_dz,
+              dPsiX_dz - dPsiZ_dx,
+              dPsiY_dx - dPsiX_dy
+            );
+            float len = length(curl);
+            return len > 1e-6 ? curl / len : vec3(0.0);
+          }
+
+          // Sculpted hollow twisted ring / organic torus SDF
+          float sdfShape(vec3 pIn) {
+            vec3 p = pIn;
+            // Mirror depth axis with soft seam
+            p.z = sqrt(p.z * p.z + 0.0215) - sqrt(0.012);
+            // Rotate by normalized quaternion (0.5, 0.5, 0.5, 0.5)
+            vec4 q = normalize(vec4(0.5, 0.5, 0.5, 0.5));
+            p = rotateQuat(p, q);
+
+            float rOuter = length(p);
+            if (rOuter > 0.8) {
+              return rOuter - 0.7;
+            }
+
+            // Gentle twist along the ring axis so the opening reads organically
+            float twist = p.y * 1.45;
+            float c = cos(twist);
+            float s = sin(twist);
+            vec3 qPos = vec3(c * p.x - s * p.z, p.y * 0.92, s * p.x + c * p.z);
+
+            // Asymmetric lobe warp for sculptural silhouette
+            qPos.x += 0.065 * sin(qPos.y * 4.2 + 0.4);
+            qPos.y += 0.055 * cos(qPos.x * 3.8 - 0.3);
+
+            // Torus with major radius R = 0.40 and modulated minor radius r
+            float R = 0.40;
+            vec2 t = vec2(length(qPos.xy) - R, qPos.z * 1.15);
+            float angle = atan(qPos.y, qPos.x);
+
+            // Soft sine-network lobes around the ring
+            float lobes =
+              0.032 * sin(angle * 3.0 + qPos.z * 5.0) +
+              0.020 * cos(angle * 2.0 - qPos.y * 6.0) +
+              0.014 * sin(qPos.x * 9.0 + qPos.y * 8.0);
+
+            float minorR = 0.145 + lobes;
+            return length(t) - minorR;
+          }
+
+          // Central differences normal with step 0.001
+          vec3 sdfNormal(vec3 p) {
+            const float e = 0.001;
+            vec3 n = vec3(
+              sdfShape(p + vec3(e, 0.0, 0.0)) - sdfShape(p - vec3(e, 0.0, 0.0)),
+              sdfShape(p + vec3(0.0, e, 0.0)) - sdfShape(p - vec3(0.0, e, 0.0)),
+              sdfShape(p + vec3(0.0, 0.0, e)) - sdfShape(p - vec3(0.0, 0.0, e))
+            );
+            float l = length(n);
+            return l > 1e-6 ? n / l : vec3(0.0, 1.0, 0.0);
+          }
+
+          void main() {
+            vec3 pos = texture2D(uPosition, vUv).xyz;
+            vec3 origin = texture2D(uOrigin, vUv).xyz;
+
+            if (length(pos) > 0.7) {
+              pos /= 2.0;
+            }
+
+            // Curl noise drift
+            pos += curlNoise(pos * 0.1 + uTime * 0.05) * 1.0 * 0.0002 * uHZ;
+
+            // Surface gradient & signed distance
+            vec3 gradient = sdfNormal(pos);
+            float sdf = sdfShape(pos);
+
+            // Swirl along the sculpted surface
+            vec3 posDir = length(pos) > 1e-6 ? normalize(pos) : vec3(0.0, 1.0, 0.0);
+            pos += cross(posDir, gradient) * 0.0005;
+
+            // Pull onto the zero-isosurface
+            pos += -gradient * sdf * 0.5;
+
+            // Gentle spring back toward initial origin distribution
+            pos += (origin - pos) * 0.0002 * uHZ;
+
+            // Project particle world position into screen UV [0,1]
+            vec4 worldPos = uModelMatrix * vec4(pos, 1.0);
+            vec4 clipPos = uProjMatrix * worldPos;
+            vec2 screenUV = (clipPos.xy / max(clipPos.w, 0.0001)) * 0.5 + 0.5;
+
+            if (
+              screenUV.x >= 0.0 && screenUV.x <= 1.0 &&
+              screenUV.y >= 0.0 && screenUV.y <= 1.0
+            ) {
+              vec2 vel = texture2D(uFluidVelocity, screenUV).xy;
+              float mask = texture2D(uFluidDensity, screenUV).r;
+              vec3 flow = (uNormalMatrix * vec4(vel.x, vel.y, 0.0, 0.0)).xyz;
+              pos += flow * 0.0001 * uHZ * 0.4 * mask;
+            }
+
+            gl_FragColor = vec4(pos, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      /* ========================================================================
+         7. SCENE, GAZE CAMERA & PARTICLE RENDERING
+         ======================================================================== */
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(
+        30,
+        window.innerWidth / Math.max(1, window.innerHeight),
+        0.1,
+        1000
+      );
+      const baseCameraPos = new THREE.Vector3(-1.17, 0.0, 6.0);
+      camera.position.copy(baseCameraPos);
+      camera.lookAt(0, 0, 0);
+
+      // Build point buffer geometry with UV coordinates in position.xy and random vec4
+      const geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(PARTICLE_COUNT * 3);
+      const randoms = new Float32Array(PARTICLE_COUNT * 4);
+
+      for (let y = 0; y < TEX_SIZE; y++) {
+        for (let x = 0; x < TEX_SIZE; x++) {
+          const i = y * TEX_SIZE + x;
+          const i3 = i * 3;
+          const i4 = i * 4;
+
+          positions[i3 + 0] = (x + 0.5) / TEX_SIZE;
+          positions[i3 + 1] = (y + 0.5) / TEX_SIZE;
+          positions[i3 + 2] = 0.0;
+
+          randoms[i4 + 0] = Math.random();
+          randoms[i4 + 1] = Math.random();
+          randoms[i4 + 2] = Math.random();
+          randoms[i4 + 3] = Math.random();
+        }
+      }
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('random', new THREE.BufferAttribute(randoms, 4));
+
+      // Load embedded procedural matcap texture
+      const matcapTex = new THREE.TextureLoader().load(createMatcapDataURI());
+      matcapTex.minFilter = THREE.LinearFilter;
+      matcapTex.magFilter = THREE.LinearFilter;
+
+      const pointsMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          uPositions: { value: posPP.read.texture },
+          uMatcap: { value: matcapTex },
+          uTime: { value: 0 },
+          uDPR: { value: dpr }
+        },
+        vertexShader: `
+          attribute vec4 random;
+          uniform sampler2D uPositions;
+          uniform float uDPR;
+
+          varying vec4 vRandom;
+          varying float vScale;
+
+          void main() {
+            vRandom = random;
+
+            vec3 pos = texture2D(uPositions, position.xy).xyz;
+            pos *= mix(1.0, 1.5, pow(random.y, 150.0));
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            float viewDist = -mvPosition.z;
+            float distToCamera = length(mvPosition.xyz);
+
+            float scale = smoothstep(3.0, 15.0, distToCamera) * mix(0.5, 1.0, random.z);
+            vScale = scale;
+
+            gl_PointSize = 0.04 * uDPR * 2.0 * scale * (1000.0 / max(viewDist, 0.001));
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform sampler2D uMatcap;
+          uniform float uTime;
+
+          varying vec4 vRandom;
+          varying float vScale;
+
+          // Photoshop-style Soft Light blend
+          vec3 blendSoftLight(vec3 base, vec3 blend) {
+            vec3 lt = 2.0 * base * blend + base * base * (1.0 - 2.0 * blend);
+            vec3 gt = sqrt(max(base, vec3(0.0))) * (2.0 * blend - 1.0) + 2.0 * base * (1.0 - blend);
+            return mix(lt, gt, step(0.5, blend));
+          }
+
+          // Photoshop-style Overlay blend
+          vec3 blendOverlay(vec3 base, vec3 blend) {
+            vec3 lt = 2.0 * base * blend;
+            vec3 gt = 1.0 - 2.0 * (1.0 - base) * (1.0 - blend);
+            return mix(lt, gt, step(0.5, base));
+          }
+
+          void main() {
+            vec2 centered = gl_PointCoord - 0.5;
+            if (length(centered) > 0.5) discard;
+            if (vScale < 0.1) discard;
+
+            // Base grey mixed with sparse lavender highlights
+            vec3 baseGrey = vec3(mix(0.0, 0.2, vRandom.x));
+            vec3 lavender = vec3(0.6, 0.45, 1.0);
+            vec3 col = mix(baseGrey, lavender, pow(vRandom.z, 100.0));
+
+            // Sparkle modulation
+            float sparkle = 0.5 + (0.4 + sin(uTime * 4.0 + vRandom.y * 20.0)) * pow(vRandom.z, 10.0) * 2.5;
+            col *= sparkle;
+
+            // Rotate sprite UV around (0.5, 0.5) and sample matcap
+            float angle = sin(uTime + vRandom.z * 20.0) * 0.5 + 1.0;
+            float s = sin(angle);
+            float c = cos(angle);
+            vec2 rotUV = vec2(
+              centered.x * c - centered.y * s,
+              centered.x * s + centered.y * c
+            ) + 0.5;
+
+            vec3 matcap = texture2D(uMatcap, clamp(rotUV, 0.0, 1.0)).rgb;
+
+            // Blend soft-light 0.8 then overlay 0.2
+            col = mix(col, blendSoftLight(col, matcap), 0.8);
+            col = mix(col, blendOverlay(col, matcap), 0.2);
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false
+      });
+
+      const points = new THREE.Points(geometry, pointsMaterial);
+      points.position.set(0.343, 0.16, -1.0);
+      points.rotation.set(
+        THREE.MathUtils.degToRad(-28.4),
+        THREE.MathUtils.degToRad(390.0),
+        THREE.MathUtils.degToRad(4.92)
+      );
+      points.scale.set(5.0, 5.0, 6.0);
+      points.frustumCulled = false;
+      scene.add(points);
+
+      /* ========================================================================
+         8. POINTER / TOUCH INPUT & RESIZE HANDLERS
+         ======================================================================== */
+      let mouseX = window.innerWidth * 0.5;
+      let mouseY = window.innerHeight * 0.5;
+      let prevMouseX = mouseX;
+      let prevMouseY = mouseY;
+      let hasPointerMoved = false;
+      let lastSplatTime = 0;
+
+      function updatePointer(clientX, clientY) {
+        if (!hasPointerMoved) {
+          prevMouseX = clientX;
+          prevMouseY = clientY;
+          hasPointerMoved = true;
+        }
+        mouseX = clientX;
+        mouseY = clientY;
+      }
+
+      window.addEventListener(
+        'mousemove',
+        (e) => {
+          updatePointer(e.clientX, e.clientY);
+        },
+        { passive: true }
+      );
+
+      window.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches && e.touches.length > 0) {
+            const t = e.touches[0];
+            prevMouseX = t.clientX;
+            prevMouseY = t.clientY;
+            mouseX = t.clientX;
+            mouseY = t.clientY;
+            hasPointerMoved = true;
+          }
+        },
+        { passive: true }
+      );
+
+      window.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches && e.touches.length > 0) {
+            const t = e.touches[0];
+            updatePointer(t.clientX, t.clientY);
+          }
+        },
+        { passive: true }
+      );
+
+      function handleResize() {
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+        const currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        renderer.setPixelRatio(currentDpr);
+        renderer.setSize(w, h);
+
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+
+        pointsMaterial.uniforms.uDPR.value = currentDpr;
+
+        if (maskRT) {
+          maskRT.dispose();
+        }
+        maskRT = new THREE.WebGLRenderTarget(w, h, {
+          type: THREE.UnsignedByteType,
+          format: THREE.RGBAFormat,
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          wrapS: THREE.ClampToEdgeWrapping,
+          wrapT: THREE.ClampToEdgeWrapping,
+          depthBuffer: false,
+          stencilBuffer: false
+        });
+      }
+
+      window.addEventListener('resize', handleResize);
+
+      function clampMap(val, inMin, inMax, outMin, outMax) {
+        const t = Math.max(0, Math.min(1, (val - inMin) / (inMax - inMin)));
+        return outMin + t * (outMax - outMin);
+      }
+
+      /* ========================================================================
+         9. MAIN ANIMATION LOOP
+         ======================================================================== */
+      const projViewMatrix = new THREE.Matrix4();
+      const targetCameraPos = new THREE.Vector3();
+      let lastTime = performance.now();
+      let elapsedTime = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((now - lastTime) * 0.001, 0.05);
+        lastTime = now;
+        elapsedTime += dt;
+        const hz = dt * 60.0;
+
+        const w = Math.max(1, window.innerWidth);
+        const h = Math.max(1, window.innerHeight);
+
+        // 1. Process mouse/touch splat into GPU fluid
+        const dxPx = mouseX - prevMouseX;
+        const dyPx = mouseY - prevMouseY;
+        const lenPx = Math.hypot(dxPx, dyPx);
+
+        if (hasPointerMoved && lenPx > 0.01) {
+          const splatRadius =
+            clampMap(lenPx, 0, 5, 0, 60) * 0.6 * (isMobile ? 0.8 : 1.0);
+          const forceMult = clampMap(lenPx, 0, 15, 0, 10);
+
+          const startX = now - lastSplatTime > 50 ? mouseX : prevMouseX;
+          const startY = now - lastSplatTime > 50 ? mouseY : prevMouseY;
+
+          const ax = startX / w;
+          const ay = 1.0 - startY / h;
+          const bx = mouseX / w;
+          const by = 1.0 - mouseY / h;
+
+          const radiusUV = Math.max(splatRadius / 200.0, 0.002);
+          splatFluid(
+            ax,
+            ay,
+            bx,
+            by,
+            dxPx * forceMult,
+            -dyPx * forceMult,
+            radiusUV
+          );
+          lastSplatTime = now;
+        }
+
+        prevMouseX = mouseX;
+        prevMouseY = mouseY;
+
+        // 2. Step Navier-Stokes fluid solver & update viewport density mask
+        stepFluid();
+
+        // 3. Update gaze camera
+        const nx = (mouseX / w) * 2.0 - 1.0;
+        const ny = (mouseY / h) * 2.0 - 1.0;
+        targetCameraPos.set(
+          baseCameraPos.x + nx * -1.0,
+          baseCameraPos.y + ny * 2.0,
+          baseCameraPos.z
+        );
+        camera.position.lerp(targetCameraPos, 0.05);
+        camera.lookAt(0, 0, 0);
+        camera.updateMatrixWorld();
+
+        // 4. Step GPU particle simulation
+        points.updateMatrixWorld();
+        projViewMatrix.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse
+        );
+
+        particleSimMat.uniforms.uPosition.value = posPP.read.texture;
+        particleSimMat.uniforms.uTime.value = elapsedTime;
+        particleSimMat.uniforms.uHZ.value = hz;
+        particleSimMat.uniforms.uFluidVelocity.value = velocityPP.read.texture;
+        particleSimMat.uniforms.uFluidDensity.value = maskRT.texture;
+        particleSimMat.uniforms.uProjMatrix.value.copy(projViewMatrix);
+        particleSimMat.uniforms.uModelMatrix.value.copy(points.matrixWorld);
+        particleSimMat.uniforms.uNormalMatrix.value.copy(camera.matrixWorld);
+
+        runPass(particleSimMat, posPP.write);
+        posPP.swap();
+
+        // 5. Render particle cloud to screen
+        pointsMaterial.uniforms.uPositions.value = posPP.read.texture;
+        pointsMaterial.uniforms.uTime.value = elapsedTime;
+
+        renderer.setRenderTarget(null);
+        renderer.clear(true, true, true);
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('load', () => {
+        const introVeil = document.getElementById('introVeil');
+        if (introVeil) {
+          setTimeout(() => {
+            introVeil.remove();
+          }, 2100);
+        }
+
+        const contactSection = document.querySelector('.contact-section');
+        if (contactSection && 'IntersectionObserver' in window) {
+          const observer = new IntersectionObserver(
+            (entries) => {
+              entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                  contactSection.classList.add('is-visible');
+                }
+              });
+            },
+            { threshold: 0.2 }
+          );
+          observer.observe(contactSection);
+        } else if (contactSection) {
+          contactSection.classList.add('is-visible');
+        }
+
+        lastTime = performance.now();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
